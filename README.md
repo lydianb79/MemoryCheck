@@ -42,7 +42,7 @@ CPU % is measured from the change in the system's CPU tick counters between samp
 
 There's no Dock icon. Quit from the popover, or press ⌘Q while it's open. To start it at login, add it in **System Settings → General → Login Items**.
 
-Requires macOS 13 Ventura or later.
+Requires macOS 13 Ventura or later. The release build is for Apple silicon; on an Intel Mac, build from source.
 
 ## Build from source
 
