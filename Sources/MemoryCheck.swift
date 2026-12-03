@@ -1,5 +1,6 @@
 import SwiftUI
 import Darwin
+import Metal
 
 // MARK: - Memory sampling
 
@@ -108,13 +109,83 @@ func fmt(_ bytes: UInt64) -> String {
     String(format: "%.1f GB", Double(bytes) / 1_073_741_824)
 }
 
+// MARK: - GPU memory limit (iogpu.wired_limit_mb)
+
+/// How much unified memory the GPU may use. Local AI models (Ollama, LM Studio, MLX)
+/// run on the GPU, so this caps the model size. 0 means "macOS default".
+enum GPULimit {
+    static let key = "iogpu.wired_limit_mb"
+    private static let savedKey = "originalGPULimitMB"
+
+    /// Current sysctl value in MB (0 = default), or nil if unavailable (e.g. Intel Mac).
+    static func currentMB() -> Int? {
+        var value: Int64 = 0
+        var size = MemoryLayout<Int64>.size
+        guard sysctlbyname(key, &value, &size, nil, 0) == 0 else { return nil }
+        return size == 4 ? Int(Int32(truncatingIfNeeded: value)) : Int(value)
+    }
+
+    /// The limit macOS applies when the sysctl is 0 (about 2/3 of RAM on 16-24 GB Macs).
+    static let defaultBytes: UInt64 = MTLCreateSystemDefaultDevice()?.recommendedMaxWorkingSetSize ?? 0
+
+    /// Raised limit: leave 3 GB for macOS itself (16 GB Mac -> 13312 MB, 24 GB -> 21504 MB).
+    /// The default is already ~74% of RAM, so leaving more than this gains little.
+    static var boostMB: Int {
+        let totalMB = Int(ProcessInfo.processInfo.physicalMemory / 1_048_576)
+        return max(totalMB - 3072, totalMB / 2)
+    }
+
+    /// The value to go back to when switching the boost off.
+    static var originalMB: Int {
+        get { UserDefaults.standard.integer(forKey: savedKey) }  // 0 if never saved
+        set { UserDefaults.standard.set(newValue, forKey: savedKey) }
+    }
+
+    /// Runs sysctl as root via the standard macOS administrator password prompt.
+    static func set(_ mb: Int) -> String? {
+        let cmd = "/usr/sbin/sysctl \(key)=\(mb)"
+        let source = "do shell script \"\(cmd)\" with administrator privileges"
+        var err: NSDictionary?
+        NSApp.activate(ignoringOtherApps: true)
+        NSAppleScript(source: source)?.executeAndReturnError(&err)
+        guard let err else { return nil }
+        if (err[NSAppleScript.errorNumber] as? Int) == -128 { return "Cancelled" }
+        return err[NSAppleScript.errorMessage] as? String ?? "Could not change the limit"
+    }
+}
+
 // MARK: - Model
 
 @MainActor
 final class MemoryModel: ObservableObject {
     @Published var snap = MemorySnapshot.sample()
     @Published var cpu = CPUUsage()
+    @Published var gpuLimitMB = GPULimit.currentMB()
+    @Published var gpuError: String?
     private let cpuSampler = CPUSampler()
+
+    var gpuBoosted: Bool {
+        guard let mb = gpuLimitMB else { return false }
+        return mb != GPULimit.originalMB
+    }
+
+    /// Effective GPU limit in bytes, whether default or raised.
+    var gpuLimitBytes: UInt64 {
+        guard let mb = gpuLimitMB, mb > 0 else { return GPULimit.defaultBytes }
+        return UInt64(mb) * 1_048_576
+    }
+
+    func setGPUBoost(_ on: Bool) {
+        gpuError = nil
+        if on {
+            // Remember what it was (usually 0 = default) so we can switch back exactly.
+            if !gpuBoosted { GPULimit.originalMB = gpuLimitMB ?? 0 }
+            gpuError = GPULimit.set(GPULimit.boostMB)
+        } else {
+            gpuError = GPULimit.set(GPULimit.originalMB)
+        }
+        gpuLimitMB = GPULimit.currentMB()
+    }
     private var timer: Timer?
 
     init() {
@@ -123,6 +194,7 @@ final class MemoryModel: ObservableObject {
                 guard let self else { return }
                 self.snap = MemorySnapshot.sample()
                 self.cpu = self.cpuSampler.sample()
+                self.gpuLimitMB = GPULimit.currentMB()  // picks up changes made elsewhere / after reboot
             }
         }
     }
@@ -188,6 +260,27 @@ struct DetailView: View {
             }
             ProgressView(value: min(model.cpu.total, 1))
                 .tint(model.cpu.total > 0.8 ? .red : model.cpu.total > 0.5 ? .yellow : .blue)
+
+            if model.gpuLimitMB != nil {
+                Divider()
+                Text("GPU memory for AI models").font(.caption).foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(fmt(model.gpuLimitBytes)).font(.system(size: 22, weight: .semibold, design: .rounded))
+                    Text(model.gpuBoosted ? "raised" : "macOS default").foregroundStyle(.secondary)
+                }
+                Toggle(isOn: Binding(get: { model.gpuBoosted }, set: { model.setGPUBoost($0) })) {
+                    Text("Raise to \(fmt(UInt64(GPULimit.boostMB) * 1_048_576))")
+                }
+                .toggleStyle(.switch)
+                Text(model.gpuBoosted
+                     ? "Reload your model to use the extra room. Switch off to restore the previous limit."
+                     : "Asks for your password. Resets on restart.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let err = model.gpuError {
+                    Text(err).font(.caption).foregroundStyle(.red)
+                }
+            }
 
             Divider()
             Button("Quit MemoryCheck") { NSApp.terminate(nil) }

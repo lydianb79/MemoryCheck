@@ -20,6 +20,17 @@ Click it for the details:
 | | App memory, wired, compressed, cached files, truly free, swap used |
 | | Memory pressure: Normal / Warning / Critical |
 | **CPU** | Total CPU load across all cores, split into user and system, with a bar (blue, yellow above 50%, red above 80%) |
+| **GPU memory for AI models** | How much memory the GPU may use, with a switch to raise it (see below) |
+
+### GPU memory for local AI models
+
+Local AI models (Ollama, LM Studio, MLX) run on the GPU, and macOS caps how much memory the GPU may use, about 74% of RAM by default. The popover shows the current cap and has a switch to raise it to **RAM minus 3 GB** (13 GB on a 16 GB Mac), which makes room for a bigger model without a restart.
+
+- Switching it on or off asks for your administrator password. It runs `sysctl iogpu.wired_limit_mb=…`.
+- Switching it off restores the exact value it had before, normally `0` (the macOS default).
+- A restart also resets it to the default.
+- Reload the model after switching, so it sees the new limit.
+- Leave the other apps light while it's raised. macOS itself only has ~3 GB left.
 
 ### How "effective free" is calculated
 
