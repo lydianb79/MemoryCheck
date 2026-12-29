@@ -110,3 +110,7 @@ Resources/                  icon PNG and .icns, README screenshots
 build.sh                    compiles and packages MemoryCheck.app
 make_dmg.sh                 builds the signed (and optionally notarized) DMG
 ```
+
+## License
+
+[MIT](LICENSE)
