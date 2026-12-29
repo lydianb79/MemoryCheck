@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Builds MemoryCheck.app and packs it into a DMG, both signed with your
 # Developer ID Application certificate (found in the keychain, or set SIGN_ID).
+# Set NOTARY_PROFILE to a saved notarytool profile to notarize the DMG as well.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -26,4 +27,9 @@ codesign --force --timestamp --sign "$SIGN_ID" "$DMG"
 
 codesign --verify --deep --strict MemoryCheck.app
 codesign --verify --strict "$DMG"
+
+if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+  xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$DMG"   # fails if Apple rejected the submission
+fi
 echo "Built and signed $(pwd)/$DMG"

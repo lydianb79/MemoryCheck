@@ -56,10 +56,7 @@ CPU % is measured from the change in the system's CPU tick counters between samp
 
 1. Download `MemoryCheck-1.1.dmg` from the [latest release](../../releases/latest) and open it.
 2. Drag `MemoryCheck` onto the Applications shortcut.
-3. The app is signed with a Developer ID but not notarized, so macOS blocks it the first time. Try to open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**. Or run:
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/MemoryCheck.app
-   ```
+3. Open it from Applications. It's signed and notarized by Apple, so macOS only asks you to confirm the first time.
 
 There's no Dock icon. Quit from the popover, or press ⌘Q while it's open. To start it at login, add it in **System Settings → General → Login Items**.
 
@@ -80,7 +77,15 @@ open MemoryCheck.app
 ./make_dmg.sh
 ```
 
-This builds the app, signs it with the hardened runtime, and packs it into a signed `MemoryCheck-<version>.dmg` with a shortcut to Applications. It needs a **Developer ID Application** certificate in your keychain; set `SIGN_ID` to choose a specific one. The DMG is signed but not notarized, so macOS still warns when it is opened on another Mac.
+This builds the app, signs it with the hardened runtime, and packs it into a signed `MemoryCheck-<version>.dmg` with a shortcut to Applications. It needs a **Developer ID Application** certificate in your keychain; set `SIGN_ID` to choose a specific one.
+
+To also notarize it, pass the name of a profile saved with `xcrun notarytool store-credentials`:
+
+```bash
+NOTARY_PROFILE=<profile> ./make_dmg.sh
+```
+
+Without that, macOS blocks the app the first time it's opened on another Mac.
 
 ### Regenerating the icon
 
@@ -103,5 +108,5 @@ Sources/MemoryCheck.swift   the whole app (SwiftUI + Mach host statistics)
 Tools/make_icon.swift       renders the app icon
 Resources/                  icon PNG and .icns, README screenshots
 build.sh                    compiles and packages MemoryCheck.app
-make_dmg.sh                 builds the signed DMG
+make_dmg.sh                 builds the signed (and optionally notarized) DMG
 ```
