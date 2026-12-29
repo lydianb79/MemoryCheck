@@ -54,9 +54,9 @@ CPU % is measured from the change in the system's CPU tick counters between samp
 
 ## Install
 
-1. Download `MemoryCheck.zip` from the [latest release](../../releases/latest) and unzip it.
-2. Move `MemoryCheck.app` to `/Applications`.
-3. The app is ad-hoc signed rather than notarized, so macOS blocks it the first time. Either right-click it, choose **Open** and confirm, or run:
+1. Download `MemoryCheck-1.1.dmg` from the [latest release](../../releases/latest) and open it.
+2. Drag `MemoryCheck` onto the Applications shortcut.
+3. The app is signed with a Developer ID but not notarized, so macOS blocks it the first time. Try to open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**. Or run:
    ```bash
    xattr -dr com.apple.quarantine /Applications/MemoryCheck.app
    ```
