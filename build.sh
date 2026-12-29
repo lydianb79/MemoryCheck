@@ -31,7 +31,12 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-codesign --force --sign - "$APP" >/dev/null
+# Ad-hoc signature by default; make_dmg.sh passes a Developer ID in SIGN_ID.
+if [[ -n "${SIGN_ID:-}" ]]; then
+  codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$APP"
+else
+  codesign --force --sign - "$APP" >/dev/null
+fi
 
 # Tell Finder / Launch Services the bundle changed so the icon refreshes.
 touch "$APP"

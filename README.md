@@ -6,6 +6,16 @@
 
 <p align="center">A tiny macOS menu bar app that shows your <b>effective free memory</b> and <b>total CPU load</b>.</p>
 
+<p align="center">
+  <img src="Resources/screenshots/menubar.png" width="253" alt="Menu bar item showing free memory and CPU load">
+</p>
+
+<p align="center">
+  <img src="Resources/screenshots/popover-dark.png" width="260" alt="MemoryCheck popover in dark mode">
+  &nbsp;&nbsp;
+  <img src="Resources/screenshots/popover-light.png" width="260" alt="MemoryCheck popover in light mode">
+</p>
+
 ---
 
 ## What it shows
@@ -64,6 +74,14 @@ You need the Xcode command line tools. No Xcode project is required.
 open MemoryCheck.app
 ```
 
+### Building a signed DMG
+
+```bash
+./make_dmg.sh
+```
+
+This builds the app, signs it with the hardened runtime, and packs it into a signed `MemoryCheck-<version>.dmg` with a shortcut to Applications. It needs a **Developer ID Application** certificate in your keychain; set `SIGN_ID` to choose a specific one. The DMG is signed but not notarized, so macOS still warns when it is opened on another Mac.
+
 ### Regenerating the icon
 
 The icon is drawn in code by [`Tools/make_icon.swift`](Tools/make_icon.swift):
@@ -83,6 +101,7 @@ iconutil -c icns AppIcon.iconset -o Resources/AppIcon.icns && rm -r AppIcon.icon
 ```
 Sources/MemoryCheck.swift   the whole app (SwiftUI + Mach host statistics)
 Tools/make_icon.swift       renders the app icon
-Resources/                  icon PNG and .icns
+Resources/                  icon PNG and .icns, README screenshots
 build.sh                    compiles and packages MemoryCheck.app
+make_dmg.sh                 builds the signed DMG
 ```
